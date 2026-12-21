@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Проверка классификации заявок</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; background: #f5f6fa; }
+  h1 { font-size: 22px; }
+  textarea { width: 100%; height: 120px; font-size: 14px; }
+  button { padding: 10px 18px; font-size: 14px; cursor: pointer; }
+  .card { background: #fff; padding: 16px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.1); margin-top: 16px; }
+  .row { margin: 6px 0; }
+  .label { font-weight: bold; }
+  pre { background: #f0f0f0; padding: 12px; border-radius: 6px; overflow-x: auto; }
+  .warn { color: #b30000; }
+</style>
+</head>
+<body>
+<h1>Сервис классификации заявок — проверка результата</h1>
+<div class="card">
+  <label class="label">Текст заявки</label>
+  <textarea id="text" placeholder="Введите текст заявки гражданина..."></textarea>
+  <div class="row"><button id="submit">Отправить на классификацию</button>
+  <span id="status"></span></div>
+</div>
+<div class="card" id="result" hidden>
+  <div class="row"><span class="label">Категория:</span> <span id="r-category"></span></div>
+  <div class="row"><span class="label">Подрубрика:</span> <span id="r-sub"></span></div>
+  <div class="row"><span class="label">Срочность:</span> <span id="r-urgency"></span></div>
+  <div class="row"><span class="label">Краткое содержание:</span> <span id="r-summary"></span></div>
+  <div class="row"><span class="label">Ключевые слова:</span> <span id="r-keywords"></span></div>
+  <div class="row"><span class="label">Маршрутизация:</span> <span id="r-routing"></span></div>
+  <div class="row"><span class="label">Уточняющие вопросы:</span> <span id="r-questions"></span></div>
+  <div class="row warn" id="r-manual" hidden>⚠ Требуется ручная обработка</div>
+  <div class="row"><button id="toggle-json">Показать JSON</button></div>
+  <pre id="json" hidden></pre>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+$('submit').onclick = async () => {
+  const text = $('text').value.trim();
+  if (!text) { $('status').textContent = 'Введите текст заявки.'; return; }
+  $('status').textContent = 'Обработка...';
+  try {
+    const resp = await fetch('/api/tickets/classify', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text, source: 'web'})
+    });
+    if (!resp.ok) throw new Error((await resp.json()).detail || resp.statusText);
+    const r = await resp.json();
+    $('r-category').textContent = r.category ?? 'не определена';
+    $('r-sub').textContent = r.subcategory ?? '—';
+    $('r-urgency').textContent = r.urgency;
+    $('r-summary').textContent = r.summary;
+    $('r-keywords').textContent = r.keywords.join(', ');
+    $('r-routing').textContent = r.routing.department +
+      (r.routing.matched_rule ? ' (' + r.routing.matched_rule + ')' : '') +
+      ' — ' + r.routing.reason;
+    $('r-questions').textContent = r.questions.length ? r.questions.join(' ') : 'не требуются';
+    $('r-manual').hidden = !r.needs_manual_review;
+    $('json').textContent = JSON.stringify(r, null, 2);
+    $('result').hidden = false;
+    $('status').textContent = 'Готово (L used: ' + r.llm_used + ', запись №' + r.ticket_id + ').';
+  } catch (e) {
+    $('status').textContent = 'Ошибка: ' + e.message;
+  }
+};
+$('toggle-json').onclick = () => { $('json').hidden = !$('json').hidden; };
+</script>
+</body>
+</html>
