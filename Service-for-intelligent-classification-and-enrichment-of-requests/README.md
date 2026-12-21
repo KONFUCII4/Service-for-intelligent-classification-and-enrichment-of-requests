@@ -67,7 +67,7 @@
 ### 1. Переход в папку проекта
 
 ```bash
-cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/ticket-classifier"
+cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/Service-for-intelligent-classification-and-enrichment-of-requests"
 ```
 
 ### 2. Создание виртуального окружения и установка зависимостей
@@ -95,7 +95,7 @@ uvicorn app.main:app --reload
 ### 5. Проверка работы (во втором окне Git Bash)
 
 ```bash
-cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/ticket-classifier"
+cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/Service-for-intelligent-classification-and-enrichment-of-requests"
 source .venv/Scripts/activate
 
 # проверка, что сервис отвечает
