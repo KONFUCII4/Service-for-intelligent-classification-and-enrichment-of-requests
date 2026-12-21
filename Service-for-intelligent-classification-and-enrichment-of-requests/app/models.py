@@ -1,5 +1,5 @@
 """Модели БД: справочник категорий, правила маршрутизации, журнал заявок."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -51,7 +51,9 @@ class TicketRecord(Base):
     __tablename__ = "tickets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
     source: Mapped[str] = mapped_column(String(50), default="api")
     text: Mapped[str] = mapped_column(Text)
     result_json: Mapped[str] = mapped_column(Text)

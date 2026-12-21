@@ -49,19 +49,24 @@ def heuristic_classify(session, text: str) -> dict:
     чтобы прототип можно было проверить без локальной модели.
     """
     lowered = text.lower()
-    scores: dict[str, int] = {}
+    # Вес ключевого слова — его длина: длинное специфичное слово
+    # («водоснабжение», «квартира») — более сильный сигнал, чем «вода».
+    candidates: list[tuple[int, int, object]] = []  # (счёт, глубина, категория)
     for cat in session.query(Category).all():
         words = [w.strip().lower() for w in cat.keywords.split(",") if w.strip()]
-        hits = sum(1 for w in words if w in lowered)
-        if hits:
-            scores[cat.name] = hits
+        score = sum(len(w) for w in words if w in lowered)
+        if score:
+            depth = 1 if cat.parent_id else 0
+            candidates.append((score, depth, cat))
 
-    best = max(scores, key=scores.get) if scores else None
-    # Если несколько категорий набрали близкий счёт — неоднозначность.
+    # Побеждает категория с наибольшим счётом; при равенстве — более
+    # конкретная ( подрубрика ), т.к. её ключевые слова совпали точнее.
+    best_cat = min(candidates, key=lambda c: (-c[0], -c[1], c[2].name)) if candidates else None
+    # Неоднозначность: другая категория той же глубины в 1 балл от лидера.
     ambiguous = False
-    if best:
-        ordered = sorted(scores.values(), reverse=True)
-        ambiguous = len(ordered) > 1 and ordered[0] - ordered[1] <= 1
+    if best_cat:
+        rivals = [c[0] for c in candidates if c[1] == best_cat[1] and c[2] is not best_cat[2]]
+        ambiguous = bool(rivals) and best_cat[0] - max(rivals) <= 1
 
     # Краткое содержание: первое предложение (до 200 символов).
     first = _normalize(re.split(r"(?<=[.!?])\s+", text)[0])
@@ -79,12 +84,26 @@ def heuristic_classify(session, text: str) -> dict:
     info_sufficient = len(text) >= 60 and not ambiguous
     questions = [] if info_sufficient else [
         "Уточните, пожалуйста, что именно случилось и по какому адресу это происходит?",
-        "Когда возникла проблема и Затрагивает ли она других жителей?",
+        "Когда возникла проблема и затрагивает ли она других жителей?",
     ]
 
+    # Если победила подрубрика — поднимаемся к родительской категории,
+    # чтобы ответ был в формате «категория → подрубрика».
+    category, subcategory = None, None
+    if best_cat and not ambiguous:
+        winner = best_cat[2]
+        if winner.parent_id is not None:
+            parent = session.get(Category, winner.parent_id)
+            if parent is not None:
+                category, subcategory = parent.name, winner.name
+        if category is None:
+            category = winner.name
+    elif not candidates:
+        category = UNDETERMINED
+
     return {
-        "category": best if best and not ambiguous else (UNDETERMINED if not best else None),
-        "subcategory": None,
+        "category": category,
+        "subcategory": subcategory,
         "summary": summary or "Краткое содержание недоступно",
         "keywords": keywords,
         "urgency": "high" if _emergency(text) else ("normal" if info_sufficient else "low"),

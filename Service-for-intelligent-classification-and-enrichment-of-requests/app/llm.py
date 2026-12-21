@@ -29,7 +29,10 @@ def _extract_json(text: str) -> dict:
     except json.JSONDecodeError:
         match = re.search(r"\{.*\}", text, re.DOTALL)
         if match:
-            return json.loads(match.group(0))
+            try:
+                return json.loads(match.group(0))
+            except json.JSONDecodeError:
+                raise LLMError("Модель вернула ответ, не являющийся JSON")
         raise LLMError("Модель вернула ответ, не являющийся JSON")
 
 
@@ -128,5 +131,7 @@ def llm_classify(session, text: str) -> dict:
         return _extract_json(content)
     except httpx.HTTPError as exc:
         raise LLMError(f"Сервер моделей недоступен или вернул ошибку: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"Сервер моделей вернул не-JSON ответ: {exc}") from exc
     except (KeyError, IndexError) as exc:
         raise LLMError(f"Неожиданный формат ответа модели: {exc}") from exc

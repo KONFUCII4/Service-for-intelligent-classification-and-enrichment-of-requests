@@ -1,10 +1,12 @@
 """Правила маршрутизации заявок на подразделения.
 
 Правила хранятся в БД и применяются обычным детерминированным кодом:
-1. правило, привязанное к определённой категории;
-2. правило по ключевым словам (наибольший приоритет = наименьшее число);
-3. подразделение, указанное в самой категории;
-4. иначе — обращение направляется диспетчеру (ручная обработка).
+1. все подходящие правила (привязанные к категории или сработавшие по
+   ключевым словам) соревнуются по полю priority: наименьший приоритет
+   (наибольший вес) побеждает, при равенстве — больше сработавших
+   ключевых слов, затем больший id не учитывается (первое правило);
+2. если правила не сработали — подразделение, указанное в самой категории;
+3. иначе — обращение направляется диспетчеру (ручная обработка).
 """
 from .models import Category, RoutingRule
 
@@ -21,29 +23,32 @@ def apply_routing(session, text: str, category_name: str | None) -> dict:
         .all()
     )
 
-    # 1. Правила, привязанные к категории.
-    if category_name:
-        for rule in rules:
-            if rule.category_name and rule.category_name.lower() == category_name.lower():
-                return {
-                    "department": rule.department,
-                    "matched_rule": f"правило #{rule.id} по категории «{rule.category_name}»",
-                    "reason": "категория заявки назначена правилом маршрутизации",
-                }
-
-    # 2. Правила по ключевым словам.
-    best_rule, best_hits = None, 0
-    for rule in rules:
-        if rule.category_name or not rule.keywords:
-            continue
+    # 1. Собираем все подходящие правила и выбираем лучшее:
+    #    наименьший priority побеждает; при равенстве — больше
+    #    сработавших ключевых слов; затем — более раннее правило.
+    candidates: list[tuple[tuple[int, int, int], object, bool]] = []
+    for idx, rule in enumerate(rules):
+        by_category = bool(
+            rule.category_name
+            and category_name
+            and rule.category_name.lower() == category_name.lower()
+        )
         words = [w.strip().lower() for w in rule.keywords.split(",") if w.strip()]
-        hits = sum(1 for w in words if w in lowered)
-        if hits > best_hits:
-            best_rule, best_hits = rule, hits
-    if best_rule is not None:
+        hits = sum(1 for w in words if w in lowered) if words else 0
+        if by_category or hits:
+            # (priority, -hits, index) — min() выбирает лучшее правило.
+            candidates.append(((rule.priority, -hits, idx), rule, by_category))
+    if candidates:
+        _, rule, by_category = min(candidates, key=lambda c: c[0])
+        if by_category:
+            return {
+                "department": rule.department,
+                "matched_rule": f"правило #{rule.id} по категории «{rule.category_name}»",
+                "reason": "категория заявки назначена правилом маршрутизации",
+            }
         return {
-            "department": best_rule.department,
-            "matched_rule": f"правило #{best_rule.id} по ключевым словам",
+            "department": rule.department,
+            "matched_rule": f"правило #{rule.id} по ключевым словам",
             "reason": "в тексте заявки найдены ключевые слова правила",
         }
 

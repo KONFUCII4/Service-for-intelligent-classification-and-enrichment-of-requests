@@ -14,7 +14,6 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from .classifier import classify
@@ -79,17 +78,21 @@ def ticket_history(limit: int = 50, session: Session = Depends(get_session)):
         .limit(max(1, min(limit, 500)))
         .all()
     )
-    return [
-        {
+    items = []
+    for r in records:
+        try:
+            result = json.loads(r.result_json)
+        except json.JSONDecodeError:
+            result = {}  # повреждённая запись — отдаём пустой результат
+        items.append({
             "ticket_id": r.id,
-            "created_at": r.created_at.isoformat() + "Z",
+            "created_at": r.created_at.isoformat().replace("+00:00", "Z"),
             "source": r.source,
             "llm_used": bool(r.llm_used),
             "text": r.text[:300],
-            "result": json.loads(r.result_json),
-        }
-        for r in records
-    ]
+            "result": result,
+        })
+    return items
 
 
 # --- Настройка справочника категорий ---
