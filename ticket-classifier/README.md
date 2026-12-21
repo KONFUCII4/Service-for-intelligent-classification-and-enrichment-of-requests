@@ -60,17 +60,63 @@
 и назначение маршрута. Это защищает от галлюцинаций модели: несуществующая
 категория не проходит валидацию и помечается для ручной обработки.
 
-## Установка и запуск
+## Установка и запуск (Git Bash)
 
-```powershell
+Откройте Git Bash, перейдите в папку проекта и выполните команды по шагам.
+
+### 1. Переход в папку проекта
+
+```bash
+cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/ticket-classifier"
+```
+
+### 2. Создание виртуального окружения и установка зависимостей
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
 pip install -r requirements.txt
-Copy-Item .env.example .env   # при желании поправить настройки
+```
+
+### 3. Настройка (необязательно)
+
+```bash
+cp .env.example .env   # при желании поправить настройки в .env
+```
+
+### 4. Запуск сервера
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-- Интерфейс проверки: http://127.0.0.1:8000/
-- Документация API (Swagger): http://127.0.0.1:8000/docs
-- Демонстрация на демо-наборе: `python demo.py` (в отдельном окне)
+Сервер доступен на http://127.0.0.1:8000. Остановка — `Ctrl+C`.
+
+### 5. Проверка работы (во втором окне Git Bash)
+
+```bash
+cd "/c/Users/chens/Service-for-intelligent-classification-and-enrichment-of-requests/ticket-classifier"
+source .venv/Scripts/activate
+
+# проверка, что сервис отвечает
+curl http://127.0.0.1:8000/api/health
+
+# классификация тестовой заявки
+curl -X POST http://127.0.0.1:8000/api/tickets/classify \
+  -H "Content-Type: application/json" \
+  -d "{\"text\": \"У нас прорвало трубу в подвале, вода затопила первый этаж, звоните в аварийную службу\"}"
+
+# демонстрация на полном демо-наборе заявок
+python demo.py
+```
+
+Также можно проверить через веб-интерфейс: откройте в браузере
+http://127.0.0.1:8000/ — введите текст заявки и нажмите «Классифицировать».
+Документация API (Swagger): http://127.0.0.1:8000/docs
+
+### 6. Остановка сервера
+
+В окне, где запущен `uvicorn`, нажмите `Ctrl+C`.
 
 LLM по умолчанию ищется в Ollama на `http://127.0.0.1:11434`. Для LM Studio
 в `.env`: `LLM_PROVIDER=openai`, `LLM_BASE_URL=http://127.0.0.1:1234`.

@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Виртуальные окружения и локальные настройки
+.env
+
+# Данные и артефакты
+*.db
+*.log
+.pytest_cache/
